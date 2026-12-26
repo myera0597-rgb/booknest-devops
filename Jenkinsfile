@@ -1,4 +1,4 @@
-pipeline {
+docker exec booknest-nginx wget -S -O- http://127.0.0.1/api/healthdocker exec booknest-nginx wget -S -O- http://127.0.0.1/api/healthdocker exec booknest-nginx wget -S -O- http://127.0.0.1/api/healthpipeline {
     agent any
 
     environment {
@@ -56,25 +56,32 @@ pipeline {
             }
         }
 
+        
         stage('Health Check') {
             steps {
-                echo 'Checking that the app responds through Nginx...'
+                echo 'Checking Nginx and BookNest application health...'
                 sh '''
-                    for i in $(seq 1 15); do
-                      if docker exec booknest-nginx wget -qO- http://localhost/api/health; then
-                        echo ""
-                        echo "Health check PASSED"
-                        exit 0
+                    for i in $(seq 1 30); do
+                      if docker exec booknest-nginx wget -qO- http://127.0.0.1/api/health > /tmp/booknest-health.json 2>/dev/null; then
+                        if grep -q '"status":"UP"' /tmp/booknest-health.json; then
+                          echo "Health check PASSED"
+                          cat /tmp/booknest-health.json
+                          exit 0
+                        fi
                       fi
-                      echo "Waiting for app... ($i/15)"
+
+                      echo "Waiting for Nginx and App... ($i/30)"
                       sleep 4
                     done
+
                     echo "Health check FAILED"
-                    docker compose logs --tail=50 app
+                    docker compose ps
+                    docker compose logs --tail=50 nginx app
                     exit 1
                 '''
             }
         }
+
     }
 
     post {
