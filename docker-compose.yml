@@ -39,8 +39,7 @@ services:
     build: ./nginx
     image: booknest-nginx:latest
     ports:
-      - "8001:80"                    # open http://localhost:8000
-    depends_on:
+      - "${BOOKNEST_PORT:-8001}:80"  # Local: 8001, Jenkins: 8000    depends_on:
       - app
     networks: [booknest-net]
     restart: unless-stopped

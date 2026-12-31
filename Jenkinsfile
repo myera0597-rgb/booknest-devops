@@ -4,6 +4,7 @@ pipeline {
 
     environment {
         COMPOSE_PROJECT_NAME = 'booknest'
+        BOOKNEST_PORT = '8000'
     }
 
     triggers {
@@ -17,7 +18,6 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 echo 'Pulling latest code from GitHub...'
@@ -51,8 +51,8 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                echo 'Deploying BookNest containers...'
-                sh 'docker compose up -d --remove-orphans'
+                echo 'Deploying BookNest containers on port 8000...'
+                sh 'docker compose up -d'
                 sh 'docker compose ps'
             }
         }
@@ -60,30 +60,22 @@ pipeline {
         stage('Health Check') {
             steps {
                 echo 'Checking BookNest through Nginx...'
-
                 sh '''
                     for i in $(seq 1 30); do
-
-                        if docker exec booknest-nginx wget -qO- http://127.0.0.1/api/health > /tmp/booknest-health.json 2>/dev/null; then
-
+                        if docker compose exec -T nginx wget -qO- http://127.0.0.1/api/health > /tmp/booknest-health.json 2>/dev/null; then
                             if grep -q '"status":"UP"' /tmp/booknest-health.json; then
                                 echo "Health check PASSED"
                                 cat /tmp/booknest-health.json
                                 exit 0
                             fi
-
                         fi
-
                         echo "Waiting for application... ($i/30)"
                         sleep 4
-
                     done
 
                     echo "Health check FAILED"
-
                     docker compose ps
                     docker compose logs --tail=50 nginx app
-
                     exit 1
                 '''
             }
@@ -94,11 +86,9 @@ pipeline {
         success {
             echo "SUCCESS: Build #${BUILD_NUMBER} deployed. Open http://localhost:8000"
         }
-
         failure {
             echo "FAILED: Build #${BUILD_NUMBER}. Check console output."
         }
-
         always {
             sh 'docker image rm booknest-app-test:${BUILD_NUMBER} || true'
             sh 'docker image prune -f || true'
